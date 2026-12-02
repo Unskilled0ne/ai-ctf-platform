@@ -16,6 +16,7 @@ need no CORS setup. Opened as a bare file instead (no server running),
 the dashboard just falls back to its own demo mode.
 """
 
+import hashlib
 import hmac
 import os
 import sqlite3
@@ -31,6 +32,7 @@ from pydantic import BaseModel, Field
 
 DB_PATH = os.environ.get("DASHBOARD_DB_PATH", str(Path(__file__).parent / "ctf_dashboard.db"))
 ADMIN_KEY = os.environ.get("DASHBOARD_ADMIN_KEY", "")
+INGEST_SECRET = os.environ.get("DASHBOARD_INGEST_SECRET", "")
 
 
 FLAGS = [
@@ -100,7 +102,13 @@ def _startup():
 
 
 @app.post("/api/ingest")
-def ingest(capture: Capture):
+def ingest(capture: Capture, x_ingest_token: Optional[str] = Header(None)):
+    if not INGEST_SECRET:
+        raise HTTPException(503, "ingest is disabled: DASHBOARD_INGEST_SECRET is not set")
+    # Each team container holds HMAC(secret, its TEAM_ID), so a leaked token only scores for that team.
+    expected = hmac.new(INGEST_SECRET.encode(), capture.team_id.encode(), hashlib.sha256).hexdigest()
+    if not x_ingest_token or not hmac.compare_digest(x_ingest_token.encode(), expected.encode()):
+        raise HTTPException(403, "bad ingest token")
     if capture.flag_name not in FLAG_INDEX:
         raise HTTPException(400, f"unknown flag_name: {capture.flag_name!r}")
 

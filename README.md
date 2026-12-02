@@ -152,6 +152,7 @@ pip install -r spawner_requirements.txt
 export PUBLIC_HOST="127.0.0.1"
 export SPAWNER_ADMIN_KEY="supersecret_adminkey"
 export SPAWNER_FLAG_SECRET_SALT="competitor_isolation_salt_98765"
+export DASHBOARD_INGEST_SECRET="$(openssl rand -hex 32)"   # same value on the ingest service
 
 # Launch spawner
 uvicorn spawner:app --host 0.0.0.0 --port 9000
@@ -167,6 +168,8 @@ cd ingest_service
 pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
+
+`POST /api/ingest` only accepts a capture whose `X-Ingest-Token` is `HMAC-SHA256(DASHBOARD_INGEST_SECRET, team_id)`. The spawner hands each team container its own token, so a token read out of one container can only score for that team. Without the secret, ingest returns 503.
 
 `POST /api/reset` wipes the scoreboard and needs `X-Admin-Key` to match `DASHBOARD_ADMIN_KEY`. With the variable unset, reset is disabled.
 
