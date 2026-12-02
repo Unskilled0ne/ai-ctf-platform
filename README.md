@@ -168,6 +168,8 @@ pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
+`POST /api/reset` wipes the scoreboard and needs `X-Admin-Key` to match `DASHBOARD_ADMIN_KEY`. With the variable unset, reset is disabled.
+
 Open `ctf_leaderboard_dashboard.html` in any modern web browser to view real-time score updates, first blood notifications, and submission velocities.
 
 ---
