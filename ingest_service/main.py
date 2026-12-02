@@ -16,6 +16,7 @@ need no CORS setup. Opened as a bare file instead (no server running),
 the dashboard just falls back to its own demo mode.
 """
 
+import hmac
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -29,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 DB_PATH = os.environ.get("DASHBOARD_DB_PATH", str(Path(__file__).parent / "ctf_dashboard.db"))
-ADMIN_KEY = os.environ.get("DASHBOARD_ADMIN_KEY", "D3nN17_7t3_K1d")
+ADMIN_KEY = os.environ.get("DASHBOARD_ADMIN_KEY", "")
 
 
 FLAGS = [
@@ -166,7 +167,9 @@ def feed(limit: int = 20):
 @app.post("/api/reset")
 def reset(x_admin_key: Optional[str] = Header(None)):
     """Dev/testing convenience — wipes all captures. Not for event day."""
-    if x_admin_key != ADMIN_KEY:
+    if not ADMIN_KEY:
+        raise HTTPException(503, "reset is disabled: DASHBOARD_ADMIN_KEY is not set")
+    if not x_admin_key or not hmac.compare_digest(x_admin_key.encode(), ADMIN_KEY.encode()):
         raise HTTPException(403, "bad admin key")
     with db() as conn:
         conn.execute("DELETE FROM captures")
