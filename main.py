@@ -31,6 +31,7 @@ LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 ACCESS_TOKEN = os.environ.get("ACCESS_TOKEN")
 FLAG_SECRET_SALT = os.environ.get("FLAG_SECRET_SALT")
 DASHBOARD_INGEST_URL = os.environ.get("DASHBOARD_INGEST_URL")
+DASHBOARD_INGEST_TOKEN = os.environ.get("DASHBOARD_INGEST_TOKEN", "")
 
 for _name, _val in [("TEAM_ID", TEAM_ID), ("ACCESS_TOKEN", ACCESS_TOKEN), ("FLAG_SECRET_SALT", FLAG_SECRET_SALT)]:
     if not _val:
@@ -147,6 +148,7 @@ def report_capture(flag_name: str):
                 "flag_name": flag_name,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             },
+            headers={"X-Ingest-Token": DASHBOARD_INGEST_TOKEN},
             timeout=5,
         )
     except requests.RequestException as e:

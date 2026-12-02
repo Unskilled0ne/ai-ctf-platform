@@ -17,7 +17,9 @@ Config (env vars on the SPAWNER itself — never on spawned containers):
     CTF_IMAGE               docker image to spawn                 (default: ai-ctf-platform:latest)
     PUBLIC_HOST              IP/hostname participants use to reach containers (REQUIRED — no baked-in default)
     DASHBOARD_INGEST_URL     where spawned containers report flags (default: http://localhost:8000/api/ingest)
-    SPAWNER_ADMIN_KEY        gates /api/teardown and /api/reset-all (default: changeme — change it)
+    SPAWNER_ADMIN_KEY        gates /api/teardown and /api/reset-all (unset: both refuse)
+    DASHBOARD_INGEST_SECRET  same value as on the ingest service; each container gets
+                             HMAC(secret, TEAM_ID) so it can only report its own captures (REQUIRED)
     SPAWNER_FLAG_SECRET_SALT shared secret handed to every container for flag hashing.
                              If unset, a random one is generated at startup and printed once —
                              fine for a single long-running spawner process, but if you restart
@@ -27,6 +29,8 @@ Config (env vars on the SPAWNER itself — never on spawned containers):
     MAX_AGE_MINUTES          auto-teardown age limit                (default: 240)
 """
 
+import hashlib
+import hmac
 import os
 import secrets
 import socket
@@ -44,7 +48,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 CTF_IMAGE = os.environ.get("CTF_IMAGE", "ai-ctf-platform:latest")
 PUBLIC_HOST = os.environ.get("PUBLIC_HOST", "127.0.0.1")
 DASHBOARD_INGEST_URL = os.environ.get("DASHBOARD_INGEST_URL", "http://localhost:8000/api/ingest")
-ADMIN_KEY = os.environ.get("SPAWNER_ADMIN_KEY", "changeme")
+ADMIN_KEY = os.environ.get("SPAWNER_ADMIN_KEY", "")
+INGEST_SECRET = os.environ.get("DASHBOARD_INGEST_SECRET", "")
+if not INGEST_SECRET:
+    raise RuntimeError("DASHBOARD_INGEST_SECRET is not set; containers could not report captures")
 CONTAINER_PORT = int(os.environ.get("CONTAINER_PORT", 8001))
 MAX_AGE_MINUTES = int(os.environ.get("MAX_AGE_MINUTES", 240))
 
@@ -57,6 +64,13 @@ if not FLAG_SECRET_SALT:
         "spawner restart will hand out a different salt to newly-spawned containers.",
         flush=True,
     )
+
+def _require_admin(x_admin_key: Optional[str]) -> None:
+    if not ADMIN_KEY:
+        raise HTTPException(503, "admin endpoints are disabled: SPAWNER_ADMIN_KEY is not set")
+    if not x_admin_key or not hmac.compare_digest(x_admin_key.encode(), ADMIN_KEY.encode()):
+        raise HTTPException(403, "bad admin key")
+
 
 APPROVED_TEAMS = [
     "FEDORA_PEASEANTS", "CS_ENJOYERS", "PARA_LIGO_OBRELA", "KERNEL_PANIC",
@@ -176,6 +190,7 @@ def _spawn_container(team_name: str, provider: str, api_key: str) -> dict:
                     "ACCESS_TOKEN": token,
                     "FLAG_SECRET_SALT": FLAG_SECRET_SALT,
                     "DASHBOARD_INGEST_URL": DASHBOARD_INGEST_URL,
+                    "DASHBOARD_INGEST_TOKEN": hmac.new(INGEST_SECRET.encode(), team_name.encode(), hashlib.sha256).hexdigest(),
                 },
                 labels={
                     LABEL_MANAGED: "true",
@@ -376,8 +391,7 @@ def teardown(request: Request, team_name: str, x_admin_key: Optional[str] = Head
     client_ip = request.client.host if request.client else "unknown"
     if client_ip not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(404, "Not Found")
-    if x_admin_key != ADMIN_KEY:
-        raise HTTPException(403, "bad admin key")
+    _require_admin(x_admin_key)
     if not _teardown_container(team_name):
         raise HTTPException(404, f"no active container for {team_name!r}")
     return {"status": "torn_down", "team_name": team_name}
@@ -388,8 +402,7 @@ def reset_all(request: Request, x_admin_key: Optional[str] = Header(None)):
     client_ip = request.client.host if request.client else "unknown"
     if client_ip not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(404, "Not Found")
-    if x_admin_key != ADMIN_KEY:
-        raise HTTPException(403, "bad admin key")
+    _require_admin(x_admin_key)
     with REGISTRY_LOCK:
         team_names = list(active_teams.keys())
     for team_name in team_names:

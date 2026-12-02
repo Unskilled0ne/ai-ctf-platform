@@ -9,6 +9,7 @@ services:
     environment:
       - DASHBOARD_DB_PATH=/app/data/ctf_dashboard.db
       - DASHBOARD_ADMIN_KEY=${DASHBOARD_ADMIN_KEY:-}
+      - DASHBOARD_INGEST_SECRET=${DASHBOARD_INGEST_SECRET:?set DASHBOARD_INGEST_SECRET}
     volumes:
       - ctf_data:/app/data
     restart: unless-stopped
