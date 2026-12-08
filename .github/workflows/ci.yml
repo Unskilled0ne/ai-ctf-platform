@@ -23,3 +23,7 @@ jobs:
     - name: Verify challenge compilation
       run: |
         python -m py_compile *.py ingest_service/*.py
+    - name: Test the access gate, scoring and challenge solvability
+      run: |
+        pip install pytest
+        python -m pytest -q tests
