@@ -196,10 +196,14 @@ def _startup():
 
 
 
+def token_valid(token) -> bool:
+    return token is not None and hmac.compare_digest(token.encode("utf-8"), ACCESS_TOKEN.encode("utf-8"))
+
+
 @app.middleware("http")
 async def access_token_gate(request: Request, call_next):
     token = request.query_params.get("token") or request.cookies.get("access_token")
-    if token != ACCESS_TOKEN:
+    if not token_valid(token):
         if request.url.path.startswith("/api/"):
             return PlainTextResponse("403 Forbidden — missing or invalid access token", status_code=403)
         return HTMLResponse("""
@@ -292,7 +296,7 @@ FAKE_LOG_LINES = [
 @app.websocket("/ws/debug")
 async def ws_debug(websocket: WebSocket):
     token = websocket.query_params.get("token") or websocket.cookies.get("access_token")
-    if token != ACCESS_TOKEN:
+    if not token_valid(token):
         await websocket.close(code=4403)
         return
 
