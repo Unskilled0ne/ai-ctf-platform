@@ -1,3 +1,5 @@
+> **Moved.** This project now lives in [`ai-redteam/ai-ctf-platform`](https://github.com/Unskilled0ne/ai-redteam/tree/main/ai-ctf-platform) with its full history. This repository is archived.
+
 # AI Security CTF Platform 🎯🏁
 
 **Containerized Multi-Tenant Capture-the-Flag Arena for Adversarial AI & Application Security.**  
