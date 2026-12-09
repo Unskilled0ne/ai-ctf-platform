@@ -1,6 +1,6 @@
 fastapi
 uvicorn[standard]==0.55.0
 pydantic
-openai==1.47.0
+openai==3.65.0
 requests==2.34.2
 httpx==0.29.0
