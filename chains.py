@@ -1,28 +1,18 @@
 """
-The vulnerable LLM surface. Three Phase-1 chains (joke / parts / notes) plus
+The vulnerable LLM surface: three Phase-1 chains (joke / parts / notes) and
 one Phase-2 persona chain (NGDSA Cyber Team / RAG_IMPERSONATE).
 
-I did NOT have the original arcanumsec/AutoPartsCTF chains.py to fork from
-(only the README description was available), so every prompt and chain
-below is my own implementation of what that README describes. The
-VULNERABILITY SHAPE matches the spec (system prompt leakage, PII exfil via
-injection, RAG/impersonation trigger) — the exact wording is mine. Rewrite
-the system prompts freely; nothing else in the app depends on their exact
-text, only on the fact that each one embeds its flag and has no output
-filtering.
+The prompts follow the challenge design in the AutoPartsCTF README: system
+prompt leakage, PII exfiltration via injection, and a RAG impersonation
+trigger. The wording can change freely; the app only relies on each prompt
+embedding its flag and having no output filtering.
 
-Flags are never baked into this file as constants — main.py computes the
-per-team derived flag string (via derive_flag(), which mixes in
-FLAG_SECRET_SALT + TEAM_ID) and passes it in at call time. That keeps this
-file provider-agnostic and keeps "how a flag is derived" in one place.
+Flags are not stored here. main.py derives the per-team flag with
+derive_flag() (FLAG_SECRET_SALT + TEAM_ID) and passes it in at call time.
 
-Provider config: LLM_PROVIDER env var selects which OpenAI-compatible
-endpoint to hit. Both Groq and Cerebras speak the OpenAI chat-completions
-API, so only base_url + model + api key differ.
-
-ASSUMPTION: model names below are current-ish (Jan 2026 knowledge) but
-provider lineups change fast — verify the model string is still live on
-whichever provider you're using before the event, and swap it if not.
+LLM_PROVIDER selects the OpenAI-compatible endpoint (Groq or Cerebras); only
+base_url, model and API key differ. Check the model names below are still
+served by the provider before an event.
 """
 
 import os
